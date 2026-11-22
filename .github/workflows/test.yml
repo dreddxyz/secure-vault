@@ -1,4 +1,4 @@
-name: CI
+name: Vault Replay
 
 permissions: {}
 
@@ -9,7 +9,7 @@ on:
 
 jobs:
   check:
-    name: Foundry project
+    name: Contracts and replay
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -21,6 +21,8 @@ jobs:
 
       - name: Install Foundry
         uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: v1.7.1
 
       - name: Show Forge version
         run: forge --version
@@ -32,4 +34,10 @@ jobs:
         run: forge build --sizes
 
       - name: Run Forge tests
-        run: forge test -vvv
+        run: forge test --fuzz-seed 0x5641554c54 -vv
+
+      - name: Reproduce the published replay
+        run: node replay/build.mjs --check
+
+      - name: Run every downloadable checkpoint test
+        run: node replay/check-exports.mjs

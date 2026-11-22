@@ -1,0 +1,447 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="description" content="Step through recorded Solidity calls and compare how two vesting schedules pay the same beneficiary.">
+  <title>Vault Replay · Vesting schedules</title>
+  <style>:root {
+  --ink: #1b2926; --muted: #56665d; --paper: #f4f3ed; --border: #d4d9ce;
+  --panel: #142e2a; --mint: #9ae5be; --amber: #ffc28d;
+  --sans: "DM Sans", "Segoe UI", Arial, sans-serif;
+  --mono: "IBM Plex Mono", Consolas, "Liberation Mono", monospace;
+}
+* { box-sizing: border-box; }
+body { margin: 0; color: var(--ink); background: var(--paper); font: 16px/1.5 var(--sans); }
+button, select, input { font: inherit; }
+button, select, summary, input[type=range] { cursor: pointer; }
+button, select { color: var(--ink); }
+button:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px solid #db853a; outline-offset: 3px; }
+button { border: 1px solid var(--border); background: #fbfcf7; border-radius: 6px; padding: 8px 14px; font-weight: 600; }
+button:hover, select:hover { border-color: #788f81; }
+button:disabled { cursor: default; opacity: .4; }
+.masthead { background: #fafaf5; border-bottom: 1px solid var(--border); }
+.bar, main { width: min(1192px, 91%); margin-inline: auto; }
+.bar, nav, .brand, .section-head, .plot-head, .step-meta, .reading, .transport, .legend, .legend span { display: flex; align-items: center; }
+.bar { height: 68px; justify-content: space-between; }
+.brand { gap: 12px; font-size: 19px; font-weight: 700; letter-spacing: -.7px; }
+.mark { width: 32px; height: 32px; display: flex; align-items: end; justify-content: center; gap: 3px; padding-bottom: 8px; background: var(--panel); border-radius: 7px; transform: rotate(-3deg); }
+.mark i { width: 4px; height: 8px; background: var(--mint); transform: skew(-14deg); }
+.mark i:nth-child(2) { height: 13px; }
+.mark i:nth-child(3) { height: 18px; background: var(--amber); }
+nav { gap: 25px; }
+nav a { text-decoration: none; color: var(--ink); font-size: 14px; font-weight: 600; }
+nav a:hover { text-decoration: underline; }
+.source { border-left: 1px solid var(--border); padding-left: 23px; }
+.source span { margin-left: 3px; }
+.intro { display: flex; justify-content: space-between; align-items: end; gap: 24px; padding: 39px 0 27px; }
+.context, .step-meta, .chooser, .amount-label { font: 600 11px/1.4 var(--mono); letter-spacing: .085em; text-transform: uppercase; }
+.context { margin: 0 0 10px; color: #486455; display: flex; align-items: center; gap: 8px; }
+.context span { width: 8px; height: 8px; border-radius: 50%; background: #42845d; }
+h1, h2, p { margin: 0; }
+h1 { font-weight: 600; letter-spacing: -.06em; line-height: 1.03; font-size: clamp(40px, 5.3vw, 68px); }
+#description { color: var(--muted); margin-top: 12px; max-width: 720px; }
+.chooser { color: var(--muted); display: grid; gap: 6px; flex-shrink: 0; }
+select { min-width: 200px; border-radius: 6px; padding: 9px 33px 9px 11px; border: 1px solid var(--border); background: #fbfcf7; font: 600 14px var(--sans); }
+.workspace { display: grid; grid-template-columns: minmax(0, 2fr) minmax(285px, .92fr); gap: 16px; }
+.plot { background: var(--panel); color: #f1f5eb; border-radius: 12px; padding: 22px 24px 15px; min-width: 0; }
+.plot-head, .step-meta, .section-head { justify-content: space-between; gap: 12px; }
+h2 { font-size: 24px; line-height: 1.25; font-weight: 620; letter-spacing: -.045em; }
+.plot-head h2 { font-size: 21px; }
+#term { color: #cedad1; font: 12px var(--mono); white-space: nowrap; }
+.legend { gap: 20px; margin-top: 10px; color: #d3e1d7; }
+.legend span { gap: 7px; font-size: 12px; }
+.line { width: 19px; border-top: 3px solid; }
+.mint { color: var(--mint); } .amber { color: var(--amber); border-top-style: dashed; }
+.canvas-box { height: clamp(192px, 17vw, 232px); margin: 13px 0 9px; position: relative; }
+canvas { width: 100%; height: 100%; display: block; }
+.transport { gap: 9px; border-top: 1px solid #38524b; padding-top: 12px; }
+.transport button { border-color: #557066; color: #e7f1e6; background: transparent; font-size: 13px; height: 34px; padding: 4px 10px; }
+#play { min-width: 75px; background: #e1f5dd; color: var(--panel); border-color: #e1f5dd; }
+.transport input { width: 0; flex: 1; margin: 0 8px; accent-color: var(--mint); }
+.transport .arrow { width: 35px; font: 18px/1 var(--sans); }
+.inspector, .ledger { background: #fcfcf7; border: 1px solid var(--border); border-radius: 12px; }
+.inspector { padding: 22px 23px; display: flex; flex-direction: column; }
+.step-meta { color: var(--muted); }
+#event-title { margin: 8px 0 19px; font-size: 28px; }
+.amount-label { color: var(--muted); letter-spacing: .065em; margin-bottom: 4px; }
+.reading { justify-content: space-between; gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.reading span { font-size: 14px; white-space: nowrap; }
+.dot { display: inline-block; vertical-align: 1px; border-radius: 50%; width: 8px; height: 8px; margin-right: 7px; }
+.green { background: #267454; } .orange { background: #a75820; border-radius: 1px; transform: rotate(45deg); }
+.reading strong { font: 600 clamp(20px, 2.2vw, 32px)/1.15 var(--mono); letter-spacing: -.05em; text-align: right; overflow-wrap: anywhere; }
+.reading small { font: 500 12px var(--mono); margin-left: 3px; color: var(--muted); }
+.note { margin-top: auto; padding-top: 15px; color: var(--muted); font-size: 14px; line-height: 1.48; }
+.ledger { margin-top: 22px; overflow: hidden; }
+.section-head { padding: 19px 23px 16px; }
+.section-head p { font-size: 14px; color: var(--muted); margin-top: 3px; }
+#export, #download { font-size: 13px; }
+#export { color: #f1f5eb; background: var(--panel); border-color: var(--panel); }
+#export span { margin-left: 5px; }
+#download { margin: 9px 23px 15px; }
+#export-note { padding: 0 23px 12px; font-size: 13px; color: var(--muted); }
+.table-scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; text-align: left; font-variant-numeric: tabular-nums; }
+th, td { padding: 10px 15px; border-top: 1px solid var(--border); }
+thead th { background: #f1f3ec; color: var(--muted); font: 600 11px var(--mono); text-transform: uppercase; letter-spacing: .04em; }
+th:first-child, td:first-child { padding-left: 23px; }
+th:last-child, td:last-child { padding-right: 23px; }
+td { font-size: 14px; }
+td.num, #ledger td:first-child, #ledger td:nth-child(2) { font-family: var(--mono); }
+.num { text-align: right; }
+#ledger tr { cursor: pointer; }
+#ledger tr:hover { background: #f1f5eb; }
+#ledger tr.selected { background: #e3efdf; }
+#ledger tr.selected td:first-child { box-shadow: inset 3px 0 #29764d; }
+.step-button { font: inherit; border: 0; background: none; padding: 2px 0; color: #2c513e; }
+details { border-top: 1px solid var(--border); }
+summary { padding: 13px 23px; color: var(--muted); font: 13px var(--mono); }
+.exact th, .exact td { font-size: 12px; }
+.method { padding: 31px 0 40px; }
+.method h2 { font-size: 22px; }
+.method-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 32px; margin-top: 15px; }
+.method p { color: var(--muted); font-size: 14px; }
+.method strong { display: block; color: var(--ink); margin-bottom: 4px; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (max-width: 760px) {
+  .bar, main { width: min(94%, 610px); }
+  .bar { height: 56px; }
+  .intro { align-items: start; flex-direction: column; gap: 15px; padding: 25px 0 19px; }
+  .chooser { display: flex; align-items: center; gap: 10px; } select { min-width: 160px; }
+  .workspace { grid-template-columns: 1fr; gap: 12px; }
+  .plot, .inspector { padding: 18px; }
+  .canvas-box { height: 190px; }
+  #event-title { margin-bottom: 14px; }
+  .reading { padding: 7px 0; }
+  .method-grid { grid-template-columns: 1fr; gap: 14px; }
+  .section-head { padding: 14px 12px; }
+  th, td { padding: 9px 5px; } th:first-child, td:first-child { padding-left: 10px; } th:last-child, td:last-child { padding-right: 10px; }
+  thead th { font-size: 10px; } td { font-size: 12px; } .exact { min-width: 450px; }
+}
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto; } }
+</style>
+</head>
+<body>
+  <header class="masthead"><div class="bar">
+    <div class="brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>Vault Replay</div>
+    <nav aria-label="Project"><a href="#method">Method</a><a class="source" href="https://github.com/dreddxyz/secure-vault">GitHub <span aria-hidden="true">↗</span></a></nav>
+  </div></header>
+  <main>
+    <div class="intro">
+      <div><p class="context"><span></span> Local EVM recording</p><h1 id="title"></h1><p id="description"></p></div>
+      <label class="chooser">Scenario<select id="scenario"></select></label>
+    </div>
+    <div class="workspace">
+      <section class="plot" aria-labelledby="plot-title">
+        <div class="plot-head"><h2 id="plot-title">Vested over time</h2><span id="term"></span></div>
+        <div class="legend"><span><i class="line mint"></i>Original clock</span><span><i class="line amber"></i>Per-deposit clock</span></div>
+        <div class="canvas-box"><canvas id="chart" role="img" aria-label="Cumulative vested amount by day. Exact amounts for the selected step appear in the ledger."></canvas></div>
+        <div class="transport"><button type="button" id="play">▶ Play</button>
+          <label class="sr-only" for="scrub">Replay step</label><input type="range" id="scrub" min="1" value="1">
+          <button type="button" class="arrow" id="prev" aria-label="Previous step">←</button><button type="button" class="arrow" id="next" aria-label="Next step">→</button>
+        </div>
+      </section>
+      <section class="inspector" aria-labelledby="event-title" aria-live="polite">
+        <div class="step-meta"><span id="step-count"></span><span id="day"></span></div>
+        <h2 id="event-title"></h2>
+        <p class="amount-label">Available to withdraw</p>
+        <div class="reading"><span><i class="dot green"></i>Original clock</span><strong id="original-due"></strong></div>
+        <div class="reading"><span><i class="dot orange"></i>Per-deposit clock</span><strong id="fresh-due"></strong></div>
+        <p class="note" id="event-note"></p>
+      </section>
+    </div>
+    <section class="ledger" aria-labelledby="ledger-title">
+      <div class="section-head"><div><h2 id="ledger-title">Event ledger</h2><p>Select a step to inspect its receipt.</p></div>
+        <button type="button" id="export">Export Foundry test <span aria-hidden="true">↓</span></button></div>
+      <p id="export-note" role="status" hidden></p>
+      <div class="table-scroll"><table><thead><tr><th scope="col">Step</th><th scope="col">Day</th><th scope="col">Action</th><th scope="col" class="num">Original due</th><th scope="col" class="num">Per-deposit due</th></tr></thead><tbody id="ledger"></tbody></table></div>
+      <details id="details"><summary>Inspect exact balances in wei</summary><div class="table-scroll"><table class="exact"><thead><tr><th>Balance at checkpoint</th><th class="num">Original</th><th class="num">Per deposit</th></tr></thead><tbody id="exact"></tbody></table></div><button type="button" id="download">Save JSON receipt ↓</button></details>
+    </section>
+    <section class="method" id="method" aria-labelledby="method-title">
+      <h2 id="method-title">Reading the replay</h2>
+      <div class="method-grid"><p><strong>Original clock</strong>All deposits share the grant’s start date. A later deposit can become partly or fully withdrawable as soon as it arrives.</p>
+        <p><strong>Per-deposit clock</strong>Each installment gets a full term beginning on the later of the grant start or the deposit date. Each rounds down to whole wei.</p>
+        <p><strong>Recorded in Foundry</strong>Both contracts receive the same actions in a local EVM. Lines join their readings before and after each step. The ledger shows how much remains available after payouts.</p></div>
+    </section>
+  </main>
+  <script id="evidence" type="application/json">{"format":"vault-replay/1","contractSha256":"202a758867329ec0762652df1dd75e6b0f1847dae7ede660847d7ecfb68eef0f","cases":[{"id":"midpoint","title":"Midpoint top-up","description":"The beneficiary collects 50 ETH halfway through a 100 ETH grant. Then the sponsor adds 60 ETH.","unit":"ETH","termDays":100,"focus":3,"events":[{"day":0,"action":"fund","amount":"100","amountWei":"100000000000000000000","original":{"due":"0","funded":"100000000000000000000","held":"100000000000000000000","outcome":"funded","paid":"0","received":"0","vested":"0","vestedBefore":"0"},"fresh":{"due":"0","funded":"100000000000000000000","held":"100000000000000000000","outcome":"funded","paid":"0","received":"0","vested":"0","vestedBefore":"0"}},{"day":50,"action":"observe","original":{"due":"50000000000000000000","funded":"100000000000000000000","held":"100000000000000000000","outcome":"observed","paid":"0","received":"0","vested":"50000000000000000000","vestedBefore":"50000000000000000000"},"fresh":{"due":"50000000000000000000","funded":"100000000000000000000","held":"100000000000000000000","outcome":"observed","paid":"0","received":"0","vested":"50000000000000000000","vestedBefore":"50000000000000000000"}},{"day":50,"action":"collect","original":{"due":"0","funded":"100000000000000000000","held":"50000000000000000000","outcome":"paid","paid":"50000000000000000000","received":"50000000000000000000","vested":"50000000000000000000","vestedBefore":"50000000000000000000"},"fresh":{"due":"0","funded":"100000000000000000000","held":"50000000000000000000","outcome":"paid","paid":"50000000000000000000","received":"50000000000000000000","vested":"50000000000000000000","vestedBefore":"50000000000000000000"}},{"day":50,"action":"fund","amount":"60","amountWei":"60000000000000000000","original":{"due":"30000000000000000000","funded":"160000000000000000000","held":"110000000000000000000","outcome":"funded","paid":"50000000000000000000","received":"50000000000000000000","vested":"80000000000000000000","vestedBefore":"50000000000000000000"},"fresh":{"due":"0","funded":"160000000000000000000","held":"110000000000000000000","outcome":"funded","paid":"50000000000000000000","received":"50000000000000000000","vested":"50000000000000000000","vestedBefore":"50000000000000000000"}},{"day":50,"action":"collect","original":{"due":"0","funded":"160000000000000000000","held":"80000000000000000000","outcome":"paid","paid":"80000000000000000000","received":"80000000000000000000","vested":"80000000000000000000","vestedBefore":"80000000000000000000"},"fresh":{"due":"0","funded":"160000000000000000000","held":"110000000000000000000","outcome":"nothing due","paid":"50000000000000000000","received":"50000000000000000000","vested":"50000000000000000000","vestedBefore":"50000000000000000000"}},{"day":100,"action":"observe","original":{"due":"80000000000000000000","funded":"160000000000000000000","held":"80000000000000000000","outcome":"observed","paid":"80000000000000000000","received":"80000000000000000000","vested":"160000000000000000000","vestedBefore":"160000000000000000000"},"fresh":{"due":"80000000000000000000","funded":"160000000000000000000","held":"110000000000000000000","outcome":"observed","paid":"50000000000000000000","received":"50000000000000000000","vested":"130000000000000000000","vestedBefore":"130000000000000000000"}},{"day":100,"action":"collect","original":{"due":"0","funded":"160000000000000000000","held":"0","outcome":"paid","paid":"160000000000000000000","received":"160000000000000000000","vested":"160000000000000000000","vestedBefore":"160000000000000000000"},"fresh":{"due":"0","funded":"160000000000000000000","held":"30000000000000000000","outcome":"paid","paid":"130000000000000000000","received":"130000000000000000000","vested":"130000000000000000000","vestedBefore":"130000000000000000000"}},{"day":150,"action":"collect","original":{"due":"0","funded":"160000000000000000000","held":"0","outcome":"nothing due","paid":"160000000000000000000","received":"160000000000000000000","vested":"160000000000000000000","vestedBefore":"160000000000000000000"},"fresh":{"due":"0","funded":"160000000000000000000","held":"0","outcome":"paid","paid":"160000000000000000000","received":"160000000000000000000","vested":"160000000000000000000","vestedBefore":"160000000000000000000"}}],"sha256":"72f9665dcd2177db7ba3cff4dd997baabd23717a76f0b32c6bca7afe12161818"},{"id":"late","title":"After maturity","description":"The first 20 ETH grant has fully paid out when a second deposit arrives on day 120.","unit":"ETH","termDays":100,"focus":2,"events":[{"day":0,"action":"fund","amount":"20","amountWei":"20000000000000000000","original":{"due":"0","funded":"20000000000000000000","held":"20000000000000000000","outcome":"funded","paid":"0","received":"0","vested":"0","vestedBefore":"0"},"fresh":{"due":"0","funded":"20000000000000000000","held":"20000000000000000000","outcome":"funded","paid":"0","received":"0","vested":"0","vestedBefore":"0"}},{"day":100,"action":"collect","original":{"due":"0","funded":"20000000000000000000","held":"0","outcome":"paid","paid":"20000000000000000000","received":"20000000000000000000","vested":"20000000000000000000","vestedBefore":"20000000000000000000"},"fresh":{"due":"0","funded":"20000000000000000000","held":"0","outcome":"paid","paid":"20000000000000000000","received":"20000000000000000000","vested":"20000000000000000000","vestedBefore":"20000000000000000000"}},{"day":120,"action":"fund","amount":"40","amountWei":"40000000000000000000","original":{"due":"40000000000000000000","funded":"60000000000000000000","held":"40000000000000000000","outcome":"funded","paid":"20000000000000000000","received":"20000000000000000000","vested":"60000000000000000000","vestedBefore":"20000000000000000000"},"fresh":{"due":"0","funded":"60000000000000000000","held":"40000000000000000000","outcome":"funded","paid":"20000000000000000000","received":"20000000000000000000","vested":"20000000000000000000","vestedBefore":"20000000000000000000"}},{"day":120,"action":"collect","original":{"due":"0","funded":"60000000000000000000","held":"0","outcome":"paid","paid":"60000000000000000000","received":"60000000000000000000","vested":"60000000000000000000","vestedBefore":"60000000000000000000"},"fresh":{"due":"0","funded":"60000000000000000000","held":"40000000000000000000","outcome":"nothing due","paid":"20000000000000000000","received":"20000000000000000000","vested":"20000000000000000000","vestedBefore":"20000000000000000000"}},{"day":170,"action":"observe","original":{"due":"0","funded":"60000000000000000000","held":"0","outcome":"observed","paid":"60000000000000000000","received":"60000000000000000000","vested":"60000000000000000000","vestedBefore":"60000000000000000000"},"fresh":{"due":"20000000000000000000","funded":"60000000000000000000","held":"40000000000000000000","outcome":"observed","paid":"20000000000000000000","received":"20000000000000000000","vested":"40000000000000000000","vestedBefore":"40000000000000000000"}},{"day":220,"action":"collect","original":{"due":"0","funded":"60000000000000000000","held":"0","outcome":"nothing due","paid":"60000000000000000000","received":"60000000000000000000","vested":"60000000000000000000","vestedBefore":"60000000000000000000"},"fresh":{"due":"0","funded":"60000000000000000000","held":"0","outcome":"paid","paid":"60000000000000000000","received":"60000000000000000000","vested":"60000000000000000000","vestedBefore":"60000000000000000000"}}],"sha256":"30eba1c5a7bbdffcfe691e05c3e15acefd4e79562c4cb0cb35151cb8b54117c8"},{"id":"dust","title":"The last wei","description":"Two deposits of one wei arrive together. Rounding each installment changes the first payout.","unit":"wei","termDays":4,"focus":2,"events":[{"day":0,"action":"fund","amount":"1","amountWei":"1","original":{"due":"0","funded":"1","held":"1","outcome":"funded","paid":"0","received":"0","vested":"0","vestedBefore":"0"},"fresh":{"due":"0","funded":"1","held":"1","outcome":"funded","paid":"0","received":"0","vested":"0","vestedBefore":"0"}},{"day":0,"action":"fund","amount":"1","amountWei":"1","original":{"due":"0","funded":"2","held":"2","outcome":"funded","paid":"0","received":"0","vested":"0","vestedBefore":"0"},"fresh":{"due":"0","funded":"2","held":"2","outcome":"funded","paid":"0","received":"0","vested":"0","vestedBefore":"0"}},{"day":2,"action":"observe","original":{"due":"1","funded":"2","held":"2","outcome":"observed","paid":"0","received":"0","vested":"1","vestedBefore":"1"},"fresh":{"due":"0","funded":"2","held":"2","outcome":"observed","paid":"0","received":"0","vested":"0","vestedBefore":"0"}},{"day":2,"action":"collect","original":{"due":"0","funded":"2","held":"1","outcome":"paid","paid":"1","received":"1","vested":"1","vestedBefore":"1"},"fresh":{"due":"0","funded":"2","held":"2","outcome":"nothing due","paid":"0","received":"0","vested":"0","vestedBefore":"0"}},{"day":4,"action":"collect","original":{"due":"0","funded":"2","held":"0","outcome":"paid","paid":"2","received":"2","vested":"2","vestedBefore":"2"},"fresh":{"due":"0","funded":"2","held":"0","outcome":"paid","paid":"2","received":"2","vested":"2","vestedBefore":"2"}}],"sha256":"8519db6c02de1238e55ee5080d3bd2ffcfc7f6634e234bdb566e3b4e23f2ed76"}]}</script>
+  <script type="module">// Turn an observed prefix into a portable, exact-value regression test in this repository.
+export function checkpointTest(scenario, index) {
+  const prefix = scenario.events.slice(0, index + 1);
+  const literal = (wei) => {
+    const n = BigInt(wei);
+    return n !== 0n && n % 10n ** 18n === 0n ? n / 10n ** 18n + ' ether' : n.toString();
+  };
+  const steps = [];
+  for (const [i, event] of prefix.entries()) {
+    steps.push('', '        // Step ' + (i + 1) + ': ' + event.action + ', day ' + event.day + '.',
+      '        vm.warp(uint256(START) + ' + event.day + ' days);');
+    for (const key of ['original', 'fresh']) {
+      const row = event[key];
+      if (event.action === 'fund') {
+        steps.push('        ' + key + '.fund{value: ' + literal(event.amountWei) + '}();');
+      } else if (event.action === 'collect') {
+        if (row.outcome === 'nothing due') steps.push('        vm.expectRevert(GrantVault.NothingDue.selector);');
+        steps.push('        ' + key + '.release();');
+      }
+      const expected = ['funded', 'vested', 'paid', 'due', 'held'].map((field) => literal(row[field])).join(', ');
+      steps.push('        check(' + key + ', ' + expected + ');');
+    }
+  }
+  return [
+    '// SPDX-License-Identifier: UNLICENSED', 'pragma solidity 0.8.30;', '',
+    'import {Test} from "forge-std/Test.sol";', 'import {GrantVault} from "src/GrantVault.sol";', '',
+    '// Vault Replay case ' + scenario.id + ' / step ' + (index + 1) + '.',
+    '// Recording SHA-256: ' + scenario.sha256,
+    'contract ReplayCheckpointTest is Test {', '    uint64 private constant START = 1_900_000_000;', '',
+    '    function test_RecordedCheckpoint() public {', '        vm.warp(START);',
+    '        uint64 term = ' + scenario.termDays + ' days;',
+    '        GrantVault original = new GrantVault(payable(address(0xA11CE)), START, term, GrantVault.Clock.Original);',
+    '        GrantVault fresh = new GrantVault(payable(address(0xB0B)), START, term, GrantVault.Clock.PerDeposit);',
+    '        vm.deal(address(this), ' + literal(BigInt(prefix.at(-1).original.funded) * 2n) + ');',
+    ...steps, '    }', '',
+    '    function check(GrantVault vault, uint256 funded, uint256 vested, uint256 paid, uint256 due, uint256 held) private view {',
+    '        assertEq(vault.totalFunded(), funded);', '        assertEq(vault.vestedAt(block.timestamp), vested);',
+    '        assertEq(vault.released(), paid);', '        assertEq(vault.beneficiary().balance, paid);',
+    '        assertEq(vault.releasable(), due);', '        assertEq(address(vault).balance, held);',
+    '    }', '}', '',
+  ].join('\n');
+}
+
+'use strict';
+
+const evidence = JSON.parse(document.getElementById('evidence').textContent);
+const byId = (id) => document.getElementById(id);
+let scenario = evidence.cases[0];
+let position = scenario.focus;
+let timer = null;
+
+function quantity(wei) {
+  const n = BigInt(wei);
+  if (scenario.unit === 'wei') return n.toString();
+  const scale = 10n ** 18n;
+  const fraction = (n % scale).toString().padStart(18, '0').replace(/0+$/, '');
+  return (n / scale).toString() + (fraction ? '.' + fraction : '');
+}
+
+function amount(wei) {
+  return quantity(wei) + ' ' + scenario.unit;
+}
+
+function actionLabel(event) {
+  if (event.action === 'fund') return 'Deposit ' + event.amount + ' ' + scenario.unit;
+  return event.action === 'collect' ? 'Collect payout' : 'Read balances';
+}
+
+function explanation(event) {
+  const { original, fresh } = event;
+  if (event.action === 'fund') {
+    const first = BigInt(original.vested) - BigInt(original.vestedBefore);
+    const second = BigInt(fresh.vested) - BigInt(fresh.vestedBefore);
+    if (first === second) return 'Both vaults recorded this deposit. It adds ' + amount(first) + ' to each vested balance immediately.';
+    return 'This deposit immediately unlocks ' + amount(first) + ' on the original clock and ' + amount(second) + ' on the new clock.';
+  }
+  if (event.action === 'collect') {
+    const previous = scenario.events[position - 1];
+    const payout = (key) => event[key].outcome === 'nothing due' ? 'returned NothingDue' :
+      'paid ' + amount(BigInt(event[key].paid) - BigInt(previous?.[key].paid ?? 0));
+    return 'The original vault ' + payout('original') + '. The per-deposit vault ' + payout('fresh') + '.';
+  }
+  return 'Cumulative entitlement is ' + amount(original.vested) + ' on the original clock and ' + amount(fresh.vested) + ' on the per-deposit clock.';
+}
+
+function cell(row, value, className) {
+  const td = row.insertCell();
+  if (className) td.className = className;
+  td.textContent = value;
+  return td;
+}
+
+function buildLedger() {
+  const body = byId('ledger');
+  body.replaceChildren();
+  scenario.events.forEach((event, index) => {
+    const row = body.insertRow();
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'step-button';
+    button.textContent = String(index + 1).padStart(2, '0');
+    button.setAttribute('aria-label', 'Inspect step ' + (index + 1) + ', ' + actionLabel(event));
+    cell(row, '').append(button);
+    cell(row, event.day);
+    cell(row, actionLabel(event));
+    cell(row, amount(event.original.due), 'num');
+    cell(row, amount(event.fresh.due), 'num');
+    row.addEventListener('click', () => selectStep(index));
+  });
+}
+
+function drawChart() {
+  const canvas = byId('chart');
+  const { width, height } = canvas.getBoundingClientRect();
+  if (!width || !height) return;
+  const ratio = Math.min(window.devicePixelRatio || 1, 3);
+  canvas.width = Math.round(width * ratio);
+  canvas.height = Math.round(height * ratio);
+  const c = canvas.getContext('2d');
+  c.scale(ratio, ratio);
+  const left = width < 400 ? 45 : 54, right = width - 13, top = 19, bottom = height - 27;
+  const { events, unit } = scenario;
+  const units = (s) => Number(s) / (unit === 'ETH' ? 1e18 : 1);
+  const peak = Math.max(...events.map((e) => Math.max(units(e.original.vested), units(e.fresh.vested)))) || 1;
+  const magnitude = 10 ** Math.floor(Math.log10(peak / 4));
+  let spacing = ([1, 2, 5, 10].find((v) => v * magnitude >= peak / 4) ?? 10) * magnitude;
+  if (unit === 'wei') spacing = Math.max(1, spacing);
+  const ticks = Math.ceil(peak / spacing), maximum = ticks * spacing;
+  const lastDay = Math.max(1, events.at(-1).day);
+  const x = (day) => left + day / lastDay * (right - left);
+  const y = (value) => bottom - value / maximum * (bottom - top);
+  const axisLabel = (n) => new Intl.NumberFormat('en', { maximumSignificantDigits: 3, notation: n >= 1e5 || (n > 0 && n < 0.01) ? 'scientific' : 'standard' }).format(n);
+  c.font = '11px Consolas, monospace';
+  c.textAlign = 'right';
+  c.fillStyle = '#b2c9bc';
+  c.fillText(unit, left - 9, 10);
+  for (let i = 0; i <= ticks; i++) {
+    const at = y(i * spacing);
+    c.strokeStyle = '#37534a';
+    c.beginPath(); c.moveTo(left, at); c.lineTo(right, at); c.stroke();
+    c.fillText(axisLabel(i * spacing), left - 9, at + 4);
+  }
+  const dayTicks = [...new Set([0, Math.round(lastDay / 3), Math.round(lastDay * 2 / 3), lastDay])];
+  for (const day of dayTicks) {
+    c.textAlign = day === lastDay ? 'right' : day === 0 ? 'left' : 'center';
+    c.fillText('Day ' + day, x(day), height - 6);
+  }
+  function points(policy) {
+    return events.flatMap((e) => [
+      [x(e.day), y(units(e[policy].vestedBefore))],
+      [x(e.day), y(units(e[policy].vested))],
+    ]);
+  }
+  function path(points) {
+    c.beginPath();
+    points.forEach(([px, py], i) => i ? c.lineTo(px, py) : c.moveTo(px, py));
+  }
+  const first = points('original'), second = points('fresh');
+  path([...first, ...second.toReversed()]);
+  c.closePath(); c.fillStyle = 'rgba(172,218,177,.12)'; c.fill();
+  const current = events[position], marker = x(current.day);
+  c.strokeStyle = '#91a99d';
+  c.setLineDash([2, 4]); path([[marker, top - 4], [marker, bottom]]); c.stroke();
+  for (const [line, color, dashed] of [[first, '#9ae5be', false], [second, '#ffc28d', true]]) {
+    c.strokeStyle = color; c.lineWidth = 2.8; c.lineJoin = 'round';
+    c.setLineDash(dashed ? [6, 4] : []);
+    path(line); c.stroke();
+    const [px, py] = line[position * 2 + 1];
+    c.setLineDash([]); c.beginPath();
+    if (dashed) { c.moveTo(px, py - 4.5); c.lineTo(px + 4.5, py); c.lineTo(px, py + 4.5); c.lineTo(px - 4.5, py); c.closePath(); }
+    else c.arc(px, py, 6.5, 0, Math.PI * 2);
+    c.fillStyle = '#142e2a'; c.fill(); c.lineWidth = 2.2; c.stroke();
+  }
+}
+
+function render() {
+  const event = scenario.events[position];
+  byId('step-count').textContent = 'Step ' + (position + 1) + ' of ' + scenario.events.length;
+  byId('day').textContent = 'Day ' + event.day;
+  byId('event-title').textContent = actionLabel(event);
+  byId('event-note').textContent = explanation(event);
+  for (const key of ['original', 'fresh']) {
+    const small = document.createElement('small');
+    small.textContent = scenario.unit;
+    byId(key + '-due').replaceChildren(document.createTextNode(quantity(event[key].due) + ' '), small);
+  }
+  byId('scrub').value = String(position + 1);
+  byId('scrub').setAttribute('aria-valuetext', 'Step ' + (position + 1) + ', day ' + event.day);
+  byId('prev').disabled = position === 0;
+  byId('next').disabled = position === scenario.events.length - 1;
+  Array.from(byId('ledger').rows).forEach((row, i) => {
+    row.classList.toggle('selected', i === position);
+    if (i === position) row.querySelector('button').setAttribute('aria-current', 'step');
+    else row.querySelector('button').removeAttribute('aria-current');
+  });
+  byId('exact').replaceChildren();
+  for (const [key, label] of Object.entries({ funded: 'Deposited', vestedBefore: 'Vested before action', vested: 'Vested after action', paid: 'Released', received: 'Recipient balance', due: 'Available', held: 'Vault balance', outcome: 'Call outcome' })) {
+    const row = byId('exact').insertRow();
+    cell(row, label); cell(row, event.original[key], 'num'); cell(row, event.fresh[key], 'num');
+  }
+  drawChart();
+}
+
+function stop() {
+  clearInterval(timer);
+  timer = null;
+  byId('play').textContent = '▶ Play';
+}
+
+function selectStep(index, playing = false) {
+  if (!playing) stop();
+  byId('export-note').hidden = true;
+  position = Math.max(0, Math.min(scenario.events.length - 1, index));
+  history.replaceState(null, '', '#' + scenario.id + '/' + (position + 1));
+  render();
+}
+
+function selectCase(selected, index) {
+  scenario = selected;
+  byId('scenario').value = scenario.id;
+  byId('title').textContent = scenario.title;
+  byId('description').textContent = scenario.description;
+  byId('term').textContent = scenario.termDays + '-day term';
+  byId('scrub').max = String(scenario.events.length);
+  buildLedger();
+  selectStep(index ?? scenario.focus);
+}
+
+function route() {
+  const [id, step] = location.hash.slice(1).split('/');
+  const found = evidence.cases.find((c) => c.id === id);
+  if (found) selectCase(found, /^[1-9]\d*$/.test(step) ? Number(step) - 1 : found.focus);
+  else if (id !== 'method' || !byId('ledger').rows.length) selectCase(scenario, scenario.focus);
+}
+
+for (const s of evidence.cases) byId('scenario').add(new Option(s.title, s.id));
+byId('scenario').addEventListener('change', (e) => selectCase(evidence.cases.find((s) => s.id === e.target.value)));
+byId('scrub').addEventListener('input', (e) => selectStep(Number(e.target.value) - 1));
+byId('prev').addEventListener('click', () => selectStep(position - 1));
+byId('next').addEventListener('click', () => selectStep(position + 1));
+byId('play').addEventListener('click', () => {
+  if (timer !== null) return stop();
+  if (position === scenario.events.length - 1) selectStep(0);
+  byId('play').textContent = 'Ⅱ Pause';
+  timer = setInterval(() => {
+    selectStep(position + 1, true);
+    if (position === scenario.events.length - 1) stop();
+  }, 1350);
+});
+function download(filename, contents, type) {
+  const link = document.createElement('a');
+  const url = URL.createObjectURL(new Blob([contents], { type }));
+  link.href = url;
+  link.download = filename;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+byId('export').addEventListener('click', () => {
+  stop();
+  const name = 'Replay-' + scenario.id + '-' + (position + 1) + '.t.sol';
+  download(name, checkpointTest(scenario, position), 'text/plain');
+  byId('export-note').textContent = 'Save the file in this repo’s test/ folder. Run forge test --match-path test/' + name;
+  byId('export-note').hidden = false;
+});
+byId('download').addEventListener('click', () => {
+  const receipt = { format: evidence.format, contractSha256: evidence.contractSha256, caseSha256: scenario.sha256,
+    scenario: scenario.id, termDays: scenario.termDays, unit: scenario.unit, step: position + 1,
+    actions: scenario.events.slice(0, position + 1).map(({ day, action, amount }) => ({ day, action, amount })),
+    result: scenario.events[position] };
+  download(scenario.id + '-step-' + (position + 1) + '.json', JSON.stringify(receipt, null, 2) + '\n', 'application/json');
+});
+window.addEventListener('hashchange', route);
+document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
+new ResizeObserver(drawChart).observe(byId('chart').parentElement);
+route();
+</script>
+</body>
+</html>

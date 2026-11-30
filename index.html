@@ -5,6 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
   <meta name="description" content="Step through recorded Solidity calls and compare how two vesting schedules pay the same beneficiary.">
+  <script>
+    try {
+      const saved = localStorage.getItem("vault-replay.theme");
+      if (saved === "light" || saved === "dark") document.documentElement.dataset.theme = saved;
+    } catch { /* Storage may be unavailable in an offline viewer. */ }
+  </script>
   <title>Vault Replay · Vesting schedules</title>
   <style>:root {
   color-scheme: light dark;
@@ -12,6 +18,15 @@
   --panel: #142e2a; --mint: #9ae5be; --amber: #ffc28d;
   --sans: "DM Sans", "Segoe UI", Arial, sans-serif;
   --mono: "IBM Plex Mono", Consolas, "Liberation Mono", monospace;
+}
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+.theme-control { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; }
+.theme-control select { min-width: 0; padding: 5px; font: inherit; }
+@media (max-width: 620px) {
+  .masthead .bar { height: auto; min-height: 56px; flex-wrap: wrap; gap: 6px 14px; padding-block: 8px; }
+  .masthead nav { flex-wrap: wrap; gap: 10px; }
+  .masthead .source { padding-left: 10px; }
 }
 * { box-sizing: border-box; }
 body { margin: 0; color: var(--ink); background: var(--paper); font: 16px/1.5 var(--sans); }
@@ -128,7 +143,7 @@ summary { padding: 13px 23px; color: var(--muted); font: 13px var(--mono); }
 <body>
   <header class="masthead"><div class="bar">
     <div class="brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>Vault Replay</div>
-    <nav aria-label="Project"><a href="#method">Method</a><a class="source" href="https://github.com/dreddxyz/secure-vault">GitHub <span aria-hidden="true">↗</span></a></nav>
+    <nav aria-label="Project"><label class="theme-control">Theme <select id="theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label><a href="#method">Method</a><a class="source" href="https://github.com/dreddxyz/secure-vault">GitHub <span aria-hidden="true">↗</span></a></nav>
   </div></header>
   <main>
     <div class="intro">
@@ -217,6 +232,18 @@ export function checkpointTest(scenario, index) {
 
 const evidence = JSON.parse(document.getElementById('evidence').textContent);
 const byId = (id) => document.getElementById(id);
+const theme = byId('theme');
+theme.value = document.documentElement.dataset.theme || 'system';
+theme.addEventListener('change', () => {
+  const root = document.documentElement;
+  if (theme.value === 'system') delete root.dataset.theme;
+  else root.dataset.theme = theme.value;
+  try {
+    if (theme.value === 'system') localStorage.removeItem('vault-replay.theme');
+    else localStorage.setItem('vault-replay.theme', theme.value);
+  } catch { /* The selection still applies for this session. */ }
+});
+
 let scenario = evidence.cases[0];
 let position = scenario.focus;
 let timer = null;

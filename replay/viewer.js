@@ -185,6 +185,7 @@ function selectStep(index, playing = false) {
 }
 
 function selectCase(selected, index) {
+  setCounterView(false);
   scenario = selected;
   byId('scenario').value = scenario.id;
   byId('title').textContent = scenario.title;
@@ -195,15 +196,80 @@ function selectCase(selected, index) {
   selectStep(index ?? scenario.focus);
 }
 
+const counterRecording = JSON.parse(document.getElementById('counter-recording').textContent);
+const counterSteps = [
+  { key: 'account_before', title: 'Read the account', label: 'Counter before dispatch', note: 'The test serializes a Counter with value 41 into the account derived for the signer.' },
+  { key: 'increment_instruction', title: 'Dispatch increment', label: 'Instruction sent to Anchor', note: 'The test passes the signer, the writable counter account and these eight instruction bytes to the native program entrypoint. This instruction has no arguments.' },
+  { key: 'account_after', title: 'Read the result', label: 'Counter after dispatch', note: 'The test deserializes the same account and checks that its value is now 42. The account discriminator stays the same.' },
+];
+let counterStep = 0;
+
+function showCounter(index) {
+  stop();
+  counterStep = Math.max(0, Math.min(index, counterSteps.length - 1));
+  const step = counterSteps[counterStep];
+  const bytes = counterRecording[step.key];
+  const isAccount = step.key !== 'increment_instruction';
+  setCounterView(true);
+  byId('scenario').value = 'anchor-counter';
+  byId('title').textContent = 'Anchor Counter Lab';
+  byId('description').textContent = 'Follow one increment through a Solana program, from the account bytes to the value written back.';
+  byId('counter-caption').textContent = step.label;
+  byId('counter-value').textContent = isAccount
+    ? new DataView(Uint8Array.from(bytes).buffer).getBigUint64(8, true).toString()
+    : 'increment()';
+  byId('counter-stage').textContent = step.title;
+  byId('counter-note').textContent = step.note;
+  byId('counter-prefix-label').textContent = isAccount ? 'Account discriminator' : 'Instruction discriminator';
+  const hex = (part) => part.map(byte => byte.toString(16).padStart(2, '0')).join(' ');
+  byId('counter-prefix').textContent = hex(bytes.slice(0, 8));
+  byId('counter-payload').hidden = !isAccount;
+  byId('counter-bytes').textContent = hex(bytes.slice(8));
+  byId('counter-prev').disabled = counterStep === 0;
+  byId('counter-next').disabled = counterStep === counterSteps.length - 1;
+  for (const [i, button] of Array.from(byId('counter-steps').children).entries()) {
+    if (i === counterStep) button.setAttribute('aria-current', 'step');
+    else button.removeAttribute('aria-current');
+  }
+  history.replaceState(null, '', '#anchor-counter/' + (counterStep + 1));
+}
+
+function setCounterView(active) {
+  byId('counter-view').hidden = !active;
+  byId('vault-view').hidden = active;
+  byId('recording-context').textContent = active ? 'Native Rust test recording' : 'Local EVM recording';
+  byId('method-link').href = active ? '#counter-method' : '#method';
+}
+
+for (const [i, step] of counterSteps.entries()) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.textContent = (i + 1) + ' · ' + step.title;
+  button.addEventListener('click', () => showCounter(i));
+  byId('counter-steps').append(button);
+}
+byId('counter-prev').addEventListener('click', () => showCounter(counterStep - 1));
+byId('counter-next').addEventListener('click', () => showCounter(counterStep + 1));
+
 function route() {
   const [id, step] = location.hash.slice(1).split('/');
+  if (id === 'anchor-counter') return showCounter(/^[1-9]\d*$/.test(step) ? Number(step) - 1 : 0);
+  if (id === 'counter-method') {
+    if (byId('counter-view').hidden) showCounter(0);
+    byId('counter-method').scrollIntoView();
+    return;
+  }
   const found = evidence.cases.find((c) => c.id === id);
   if (found) selectCase(found, /^[1-9]\d*$/.test(step) ? Number(step) - 1 : found.focus);
   else if (id !== 'method' || !byId('ledger').rows.length) selectCase(scenario, scenario.focus);
 }
 
 for (const s of evidence.cases) byId('scenario').add(new Option(s.title, s.id));
-byId('scenario').addEventListener('change', (e) => selectCase(evidence.cases.find((s) => s.id === e.target.value)));
+byId('scenario').add(new Option('Anchor Counter Lab', 'anchor-counter'));
+byId('scenario').addEventListener('change', (e) => {
+  if (e.target.value === 'anchor-counter') showCounter(0);
+  else selectCase(evidence.cases.find((s) => s.id === e.target.value));
+});
 byId('scrub').addEventListener('input', (e) => selectStep(Number(e.target.value) - 1));
 byId('prev').addEventListener('click', () => selectStep(position - 1));
 byId('next').addEventListener('click', () => selectStep(position + 1));

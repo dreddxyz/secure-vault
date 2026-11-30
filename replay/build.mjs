@@ -72,6 +72,7 @@ const evidence = {
 const page = read('replay/view.html')
   .replace('/* INLINE_STYLE */', () => read('replay/style.css'))
   .replace('/* INLINE_VIEWER */', () => read('replay/export-test.mjs') + '\n' + read('replay/viewer.js'))
+  .replace('COUNTER_RECORDING', () => JSON.stringify(JSON.parse(read('replay/counter-recording.json'))).replaceAll('<', '\\u003c'))
   .replace('EVIDENCE_JSON', () => JSON.stringify(evidence).replaceAll('<', '\\u003c'));
 if (process.argv.includes('--check')) {
   assert.equal(hash(read('index.html')), hash(page), 'Replay is stale. Run node replay/build.mjs');

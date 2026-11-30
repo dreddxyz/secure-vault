@@ -91,6 +91,8 @@ details { border-top: 1px solid var(--border); }
 summary { padding: 13px 23px; color: var(--muted); font: 13px var(--mono); }
 .exact th, .exact td { font-size: 12px; }
 .method { padding: 31px 0 40px; }
+.lab-links { flex-wrap: wrap; gap: 8px 22px; margin-top: 18px; }
+.lab-links a { text-decoration: underline; text-underline-offset: 3px; }
 .method h2 { font-size: 22px; }
 .method-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 32px; margin-top: 15px; }
 .method p { color: var(--muted); font-size: 14px; }

@@ -145,7 +145,11 @@ summary { padding: 13px 23px; color: var(--muted); font: 13px var(--mono); }
 .counter-display { display: flex; flex-direction: column; align-items: start; justify-content: space-between; gap: 18px; min-height: 245px; }
 #counter-value { font: 600 clamp(30px, 7vw, 76px)/1.1 var(--mono); color: var(--mint); letter-spacing: -.045em; }
 .counter-controls button { font-size: 14px; }
-#counter-note, #counter-method > p { color: var(--muted); margin-top: 9px; }
+.counter-note, #counter-method > p { color: var(--muted); margin-top: 9px; }
+/* Stack the steps so the tallest one sizes the panel at the current width. */
+.counter-inspector { display: grid; }
+.counter-detail { grid-area: 1 / 1; min-width: 0; }
+.counter-detail[aria-hidden="true"] { visibility: hidden; }
 .counter-data { margin: 12px 0 0; }
 .counter-data dt { margin-top: 10px; color: var(--muted); font-size: 13px; }
 .counter-data dd { margin: 2px 0; font: 14px/1.6 var(--mono); }
@@ -169,12 +173,16 @@ summary { padding: 13px 23px; color: var(--muted); font: 13px var(--mono); }
           <p id="counter-caption"></p><strong id="counter-value"></strong>
           <div class="counter-controls"><button id="counter-prev" type="button">← Previous</button><button id="counter-next" type="button">Next →</button></div>
         </section>
-        <section class="inspector" aria-live="polite">
-          <h2 id="counter-stage"></h2><p id="counter-note"></p>
-          <dl class="counter-data">
-            <div><dt id="counter-prefix-label"></dt><dd><code id="counter-prefix"></code></dd></div>
-            <div id="counter-payload"><dt>Value · u64, little-endian</dt><dd><code id="counter-bytes"></code></dd></div>
-          </dl>
+        <section class="inspector counter-inspector" id="counter-inspector" aria-live="polite">
+          <template id="counter-detail-template">
+            <div class="counter-detail" aria-hidden="true">
+              <h2 class="counter-stage"></h2><p class="counter-note"></p>
+              <dl class="counter-data">
+                <div><dt class="counter-prefix-label"></dt><dd><code class="counter-prefix"></code></dd></div>
+                <div class="counter-payload"><dt>Value · u64, little-endian</dt><dd><code class="counter-bytes"></code></dd></div>
+              </dl>
+            </div>
+          </template>
         </section>
       </div>
       <section class="method" id="counter-method"><h2>Reproduce the recording</h2>
@@ -484,16 +492,11 @@ function showCounter(index) {
   byId('counter-value').textContent = isAccount
     ? new DataView(Uint8Array.from(bytes).buffer).getBigUint64(8, true).toString()
     : 'increment()';
-  byId('counter-stage').textContent = step.title;
-  byId('counter-note').textContent = step.note;
-  byId('counter-prefix-label').textContent = isAccount ? 'Account discriminator' : 'Instruction discriminator';
-  const hex = (part) => part.map(byte => byte.toString(16).padStart(2, '0')).join(' ');
-  byId('counter-prefix').textContent = hex(bytes.slice(0, 8));
-  byId('counter-payload').hidden = !isAccount;
-  byId('counter-bytes').textContent = hex(bytes.slice(8));
   byId('counter-prev').disabled = counterStep === 0;
   byId('counter-next').disabled = counterStep === counterSteps.length - 1;
+  const details = byId('counter-inspector').querySelectorAll('.counter-detail');
   for (const [i, button] of Array.from(byId('counter-steps').children).entries()) {
+    details[i].setAttribute('aria-hidden', String(i !== counterStep));
     if (i === counterStep) button.setAttribute('aria-current', 'step');
     else button.removeAttribute('aria-current');
   }
@@ -508,6 +511,18 @@ function setCounterView(active) {
 }
 
 for (const [i, step] of counterSteps.entries()) {
+  const detail = byId('counter-detail-template').content.firstElementChild.cloneNode(true);
+  const bytes = counterRecording[step.key];
+  const isAccount = step.key !== 'increment_instruction';
+  detail.querySelector('.counter-stage').textContent = step.title;
+  detail.querySelector('.counter-note').textContent = step.note;
+  detail.querySelector('.counter-prefix-label').textContent = isAccount ? 'Account discriminator' : 'Instruction discriminator';
+  const hex = (part) => part.map(byte => byte.toString(16).padStart(2, '0')).join(' ');
+  detail.querySelector('.counter-prefix').textContent = hex(bytes.slice(0, 8));
+  detail.querySelector('.counter-payload').hidden = !isAccount;
+  detail.querySelector('.counter-bytes').textContent = hex(bytes.slice(8));
+  byId('counter-inspector').append(detail);
+
   const button = document.createElement('button');
   button.type = 'button';
   button.textContent = (i + 1) + ' · ' + step.title;

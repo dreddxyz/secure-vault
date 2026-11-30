@@ -31,12 +31,16 @@
           <p id="counter-caption"></p><strong id="counter-value"></strong>
           <div class="counter-controls"><button id="counter-prev" type="button">← Previous</button><button id="counter-next" type="button">Next →</button></div>
         </section>
-        <section class="inspector" aria-live="polite">
-          <h2 id="counter-stage"></h2><p id="counter-note"></p>
-          <dl class="counter-data">
-            <div><dt id="counter-prefix-label"></dt><dd><code id="counter-prefix"></code></dd></div>
-            <div id="counter-payload"><dt>Value · u64, little-endian</dt><dd><code id="counter-bytes"></code></dd></div>
-          </dl>
+        <section class="inspector counter-inspector" id="counter-inspector" aria-live="polite">
+          <template id="counter-detail-template">
+            <div class="counter-detail" aria-hidden="true">
+              <h2 class="counter-stage"></h2><p class="counter-note"></p>
+              <dl class="counter-data">
+                <div><dt class="counter-prefix-label"></dt><dd><code class="counter-prefix"></code></dd></div>
+                <div class="counter-payload"><dt>Value · u64, little-endian</dt><dd><code class="counter-bytes"></code></dd></div>
+              </dl>
+            </div>
+          </template>
         </section>
       </div>
       <section class="method" id="counter-method"><h2>Reproduce the recording</h2>

@@ -218,16 +218,11 @@ function showCounter(index) {
   byId('counter-value').textContent = isAccount
     ? new DataView(Uint8Array.from(bytes).buffer).getBigUint64(8, true).toString()
     : 'increment()';
-  byId('counter-stage').textContent = step.title;
-  byId('counter-note').textContent = step.note;
-  byId('counter-prefix-label').textContent = isAccount ? 'Account discriminator' : 'Instruction discriminator';
-  const hex = (part) => part.map(byte => byte.toString(16).padStart(2, '0')).join(' ');
-  byId('counter-prefix').textContent = hex(bytes.slice(0, 8));
-  byId('counter-payload').hidden = !isAccount;
-  byId('counter-bytes').textContent = hex(bytes.slice(8));
   byId('counter-prev').disabled = counterStep === 0;
   byId('counter-next').disabled = counterStep === counterSteps.length - 1;
+  const details = byId('counter-inspector').querySelectorAll('.counter-detail');
   for (const [i, button] of Array.from(byId('counter-steps').children).entries()) {
+    details[i].setAttribute('aria-hidden', String(i !== counterStep));
     if (i === counterStep) button.setAttribute('aria-current', 'step');
     else button.removeAttribute('aria-current');
   }
@@ -242,6 +237,18 @@ function setCounterView(active) {
 }
 
 for (const [i, step] of counterSteps.entries()) {
+  const detail = byId('counter-detail-template').content.firstElementChild.cloneNode(true);
+  const bytes = counterRecording[step.key];
+  const isAccount = step.key !== 'increment_instruction';
+  detail.querySelector('.counter-stage').textContent = step.title;
+  detail.querySelector('.counter-note').textContent = step.note;
+  detail.querySelector('.counter-prefix-label').textContent = isAccount ? 'Account discriminator' : 'Instruction discriminator';
+  const hex = (part) => part.map(byte => byte.toString(16).padStart(2, '0')).join(' ');
+  detail.querySelector('.counter-prefix').textContent = hex(bytes.slice(0, 8));
+  detail.querySelector('.counter-payload').hidden = !isAccount;
+  detail.querySelector('.counter-bytes').textContent = hex(bytes.slice(8));
+  byId('counter-inspector').append(detail);
+
   const button = document.createElement('button');
   button.type = 'button';
   button.textContent = (i + 1) + ' · ' + step.title;

@@ -2,6 +2,18 @@
 
 const evidence = JSON.parse(document.getElementById('evidence').textContent);
 const byId = (id) => document.getElementById(id);
+const theme = byId('theme');
+theme.value = document.documentElement.dataset.theme || 'system';
+theme.addEventListener('change', () => {
+  const root = document.documentElement;
+  if (theme.value === 'system') delete root.dataset.theme;
+  else root.dataset.theme = theme.value;
+  try {
+    if (theme.value === 'system') localStorage.removeItem('vault-replay.theme');
+    else localStorage.setItem('vault-replay.theme', theme.value);
+  } catch { /* The selection still applies for this session. */ }
+});
+
 let scenario = evidence.cases[0];
 let position = scenario.focus;
 let timer = null;

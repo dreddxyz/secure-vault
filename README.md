@@ -20,6 +20,16 @@ A beneficiary collects 50 ETH halfway through a 100 ETH grant. The sponsor depos
 | [After maturity](https://dreddxyz.github.io/secure-vault/#late/3) | Can a new deposit become fully payable on arrival? |
 | [The last wei](https://dreddxyz.github.io/secure-vault/#dust/3) | When two 1-wei installments are half vested, do you round each installment or the pooled grant? |
 
+## Reproduce the midpoint checkpoint
+
+With Foundry installed and the submodule initialized (see below), run this from the repository root:
+
+```sh
+forge test --match-test test_MidpointTopUpCreatesThirtyEtherGap -vv
+```
+
+[Step 4 of the replay](https://dreddxyz.github.io/secure-vault/#midpoint/4) records a 60 ETH top-up halfway through the grant. The [regression test](test/GrantVault.t.sol) checks the resulting 30 ETH available on the original clock and zero on the per-deposit clock. In the companion [Anchor Counter Lab](https://github.com/dreddxyz/anchor-counter-lab#reproduce-the-counter-checkpoint), a native Rust test checks the account bytes after a single Solana instruction.
+
 ## Reproduce it locally
 
 Use Git, Foundry **v1.7.1**, and Node.js **22 or newer**. Foundry fetches the pinned Solidity **0.8.30** compiler on its first build. The browser replay itself runs offline from the single `index.html` file.

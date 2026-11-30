@@ -139,4 +139,8 @@ summary { padding: 13px 23px; color: var(--muted); font: 13px var(--mono); }
 .counter-data { margin: 12px 0 0; }
 .counter-data dt { margin-top: 10px; color: var(--muted); font-size: 13px; }
 .counter-data dd { margin: 2px 0; font: 14px/1.6 var(--mono); }
-#counter-method pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+#anchor-method-dialog { width: min(36rem, calc(100% - 2rem)); max-height: 85vh; overflow: auto; padding: clamp(18px, 4vw, 32px); color: var(--ink); background: var(--paper); border: 1px solid var(--border); border-radius: 12px; }
+#anchor-method-dialog::backdrop { background: rgb(10 20 16 / 65%); }
+#anchor-method-dialog p { margin-top: 10px; color: var(--muted); }
+#anchor-method-dialog form { margin-top: 22px; text-align: right; }
+#anchor-method-dialog pre, #counter-method pre { white-space: pre-wrap; overflow-wrap: anywhere; }

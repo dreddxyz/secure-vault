@@ -4,14 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
-  <meta name="description" content="Step through recorded Solidity calls and compare how two vesting schedules pay the same beneficiary.">
+  <meta name="description" content="Step through recorded Solidity vault payouts and an Anchor counter instruction on Solana.">
   <script>
     try {
       const saved = localStorage.getItem("vault-replay.theme");
       if (saved === "light" || saved === "dark") document.documentElement.dataset.theme = saved;
     } catch { /* Storage may be unavailable in an offline viewer. */ }
   </script>
-  <title>Vault Replay · Vesting schedules</title>
+  <title>Vault Replay · Contract recordings</title>
   <style>:root {
   color-scheme: light dark;
   --ink: light-dark(#1b2926, #e8f1eb); --muted: light-dark(#56665d, #b0c2b7); --paper: light-dark(#f4f3ed, #101a17); --border: light-dark(#d4d9ce, #41574c);
@@ -138,18 +138,52 @@ summary { padding: 13px 23px; color: var(--muted); font: 13px var(--mono); }
   thead th { font-size: 10px; } td { font-size: 12px; } .exact { min-width: 450px; }
 }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto; } }
+
+.counter-steps, .counter-controls { display: flex; gap: 8px; flex-wrap: wrap; }
+.counter-steps { margin-bottom: 16px; }
+.counter-steps button[aria-current="step"] { background: var(--panel); color: #e1f5dd; box-shadow: inset 0 -3px var(--mint); }
+.counter-display { display: flex; flex-direction: column; align-items: start; justify-content: space-between; gap: 18px; min-height: 245px; }
+#counter-value { font: 600 clamp(30px, 7vw, 76px)/1.1 var(--mono); color: var(--mint); letter-spacing: -.045em; }
+.counter-controls button { font-size: 14px; }
+#counter-note, #counter-method > p { color: var(--muted); margin-top: 9px; }
+.counter-data { margin: 12px 0 0; }
+.counter-data dt { margin-top: 10px; color: var(--muted); font-size: 13px; }
+.counter-data dd { margin: 2px 0; font: 14px/1.6 var(--mono); }
+#counter-method pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 </style>
 </head>
 <body>
   <header class="masthead"><div class="bar">
     <div class="brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>Vault Replay</div>
-    <nav aria-label="Project"><label class="theme-control">Theme <select id="theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label><a href="#method">Method</a><a class="source" href="https://github.com/dreddxyz/secure-vault">GitHub <span aria-hidden="true">↗</span></a></nav>
+    <nav aria-label="Project"><label class="theme-control">Theme <select id="theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label><a href="#anchor-counter/1">Anchor Lab</a><a id="method-link" href="#method">Method</a><a class="source" href="https://github.com/dreddxyz/secure-vault">GitHub <span aria-hidden="true">↗</span></a></nav>
   </div></header>
   <main>
     <div class="intro">
-      <div><p class="context"><span></span> Local EVM recording</p><h1 id="title"></h1><p id="description"></p></div>
+      <div><p class="context"><span></span> <b id="recording-context">Local EVM recording</b></p><h1 id="title"></h1><p id="description"></p></div>
       <label class="chooser">Scenario<select id="scenario"></select></label>
     </div>
+    <section id="counter-view" hidden aria-label="Anchor instruction replay">
+      <div class="counter-steps" id="counter-steps" role="group" aria-label="Instruction steps"></div>
+      <div class="workspace">
+        <section class="plot counter-display" aria-live="polite">
+          <p id="counter-caption"></p><strong id="counter-value"></strong>
+          <div class="counter-controls"><button id="counter-prev" type="button">← Previous</button><button id="counter-next" type="button">Next →</button></div>
+        </section>
+        <section class="inspector" aria-live="polite">
+          <h2 id="counter-stage"></h2><p id="counter-note"></p>
+          <dl class="counter-data">
+            <div><dt id="counter-prefix-label"></dt><dd><code id="counter-prefix"></code></dd></div>
+            <div id="counter-payload"><dt>Value · u64, little-endian</dt><dd><code id="counter-bytes"></code></dd></div>
+          </dl>
+        </section>
+      </div>
+      <section class="method" id="counter-method"><h2>Reproduce the recording</h2>
+        <p>Run this in the Anchor Counter Lab checkout. The passing test prints both account snapshots and the encoded instruction.</p>
+        <pre><code>cargo test --locked -p counter-lab --test dispatch -- --show-output</code></pre>
+        <nav class="lab-links" aria-label="Recording source"><a href="https://github.com/dreddxyz/anchor-counter-lab/blob/151be63ac4161894a1c1f46a6fd363cba7972026/programs/counter-lab/tests/dispatch.rs">Read the recorded Rust test</a><a href="#midpoint/4">Open the ETH vault replay</a></nav>
+      </section>
+    </section>
+    <div id="vault-view">
     <div class="workspace">
       <section class="plot" aria-labelledby="plot-title">
         <div class="plot-head"><h2 id="plot-title">Vested over time</h2><span id="term"></span></div>
@@ -183,7 +217,9 @@ summary { padding: 13px 23px; color: var(--muted); font: 13px var(--mono); }
         <p><strong>Recorded in Foundry</strong>Both contracts receive the same actions in a local EVM. Lines join their readings before and after each step. The ledger shows how much remains available after payouts.</p></div>
       <nav class="lab-links" aria-label="Test guides"><a href="https://github.com/dreddxyz/secure-vault#reproduce-the-midpoint-checkpoint">Run the Foundry test</a><a href="https://github.com/dreddxyz/anchor-counter-lab#reproduce-the-counter-checkpoint">Run the Solana counter test</a><a href="https://dreddxyz.github.io/#work">Portfolio</a></nav>
     </section>
+    </div>
   </main>
+  <script id="counter-recording" type="application/json">{"account_before":[255,176,4,245,188,253,124,25,41,0,0,0,0,0,0,0],"increment_instruction":[11,18,104,9,104,174,59,33],"account_after":[255,176,4,245,188,253,124,25,42,0,0,0,0,0,0,0]}</script>
   <script id="evidence" type="application/json">{"format":"vault-replay/1","contractSha256":"202a758867329ec0762652df1dd75e6b0f1847dae7ede660847d7ecfb68eef0f","cases":[{"id":"midpoint","title":"Midpoint top-up","description":"The beneficiary collects 50 ETH halfway through a 100 ETH grant. Then the sponsor adds 60 ETH.","unit":"ETH","termDays":100,"focus":3,"events":[{"day":0,"action":"fund","amount":"100","amountWei":"100000000000000000000","original":{"due":"0","funded":"100000000000000000000","held":"100000000000000000000","outcome":"funded","paid":"0","received":"0","vested":"0","vestedBefore":"0"},"fresh":{"due":"0","funded":"100000000000000000000","held":"100000000000000000000","outcome":"funded","paid":"0","received":"0","vested":"0","vestedBefore":"0"}},{"day":50,"action":"observe","original":{"due":"50000000000000000000","funded":"100000000000000000000","held":"100000000000000000000","outcome":"observed","paid":"0","received":"0","vested":"50000000000000000000","vestedBefore":"50000000000000000000"},"fresh":{"due":"50000000000000000000","funded":"100000000000000000000","held":"100000000000000000000","outcome":"observed","paid":"0","received":"0","vested":"50000000000000000000","vestedBefore":"50000000000000000000"}},{"day":50,"action":"collect","original":{"due":"0","funded":"100000000000000000000","held":"50000000000000000000","outcome":"paid","paid":"50000000000000000000","received":"50000000000000000000","vested":"50000000000000000000","vestedBefore":"50000000000000000000"},"fresh":{"due":"0","funded":"100000000000000000000","held":"50000000000000000000","outcome":"paid","paid":"50000000000000000000","received":"50000000000000000000","vested":"50000000000000000000","vestedBefore":"50000000000000000000"}},{"day":50,"action":"fund","amount":"60","amountWei":"60000000000000000000","original":{"due":"30000000000000000000","funded":"160000000000000000000","held":"110000000000000000000","outcome":"funded","paid":"50000000000000000000","received":"50000000000000000000","vested":"80000000000000000000","vestedBefore":"50000000000000000000"},"fresh":{"due":"0","funded":"160000000000000000000","held":"110000000000000000000","outcome":"funded","paid":"50000000000000000000","received":"50000000000000000000","vested":"50000000000000000000","vestedBefore":"50000000000000000000"}},{"day":50,"action":"collect","original":{"due":"0","funded":"160000000000000000000","held":"80000000000000000000","outcome":"paid","paid":"80000000000000000000","received":"80000000000000000000","vested":"80000000000000000000","vestedBefore":"80000000000000000000"},"fresh":{"due":"0","funded":"160000000000000000000","held":"110000000000000000000","outcome":"nothing due","paid":"50000000000000000000","received":"50000000000000000000","vested":"50000000000000000000","vestedBefore":"50000000000000000000"}},{"day":100,"action":"observe","original":{"due":"80000000000000000000","funded":"160000000000000000000","held":"80000000000000000000","outcome":"observed","paid":"80000000000000000000","received":"80000000000000000000","vested":"160000000000000000000","vestedBefore":"160000000000000000000"},"fresh":{"due":"80000000000000000000","funded":"160000000000000000000","held":"110000000000000000000","outcome":"observed","paid":"50000000000000000000","received":"50000000000000000000","vested":"130000000000000000000","vestedBefore":"130000000000000000000"}},{"day":100,"action":"collect","original":{"due":"0","funded":"160000000000000000000","held":"0","outcome":"paid","paid":"160000000000000000000","received":"160000000000000000000","vested":"160000000000000000000","vestedBefore":"160000000000000000000"},"fresh":{"due":"0","funded":"160000000000000000000","held":"30000000000000000000","outcome":"paid","paid":"130000000000000000000","received":"130000000000000000000","vested":"130000000000000000000","vestedBefore":"130000000000000000000"}},{"day":150,"action":"collect","original":{"due":"0","funded":"160000000000000000000","held":"0","outcome":"nothing due","paid":"160000000000000000000","received":"160000000000000000000","vested":"160000000000000000000","vestedBefore":"160000000000000000000"},"fresh":{"due":"0","funded":"160000000000000000000","held":"0","outcome":"paid","paid":"160000000000000000000","received":"160000000000000000000","vested":"160000000000000000000","vestedBefore":"160000000000000000000"}}],"sha256":"72f9665dcd2177db7ba3cff4dd997baabd23717a76f0b32c6bca7afe12161818"},{"id":"late","title":"After maturity","description":"The first 20 ETH grant has fully paid out when a second deposit arrives on day 120.","unit":"ETH","termDays":100,"focus":2,"events":[{"day":0,"action":"fund","amount":"20","amountWei":"20000000000000000000","original":{"due":"0","funded":"20000000000000000000","held":"20000000000000000000","outcome":"funded","paid":"0","received":"0","vested":"0","vestedBefore":"0"},"fresh":{"due":"0","funded":"20000000000000000000","held":"20000000000000000000","outcome":"funded","paid":"0","received":"0","vested":"0","vestedBefore":"0"}},{"day":100,"action":"collect","original":{"due":"0","funded":"20000000000000000000","held":"0","outcome":"paid","paid":"20000000000000000000","received":"20000000000000000000","vested":"20000000000000000000","vestedBefore":"20000000000000000000"},"fresh":{"due":"0","funded":"20000000000000000000","held":"0","outcome":"paid","paid":"20000000000000000000","received":"20000000000000000000","vested":"20000000000000000000","vestedBefore":"20000000000000000000"}},{"day":120,"action":"fund","amount":"40","amountWei":"40000000000000000000","original":{"due":"40000000000000000000","funded":"60000000000000000000","held":"40000000000000000000","outcome":"funded","paid":"20000000000000000000","received":"20000000000000000000","vested":"60000000000000000000","vestedBefore":"20000000000000000000"},"fresh":{"due":"0","funded":"60000000000000000000","held":"40000000000000000000","outcome":"funded","paid":"20000000000000000000","received":"20000000000000000000","vested":"20000000000000000000","vestedBefore":"20000000000000000000"}},{"day":120,"action":"collect","original":{"due":"0","funded":"60000000000000000000","held":"0","outcome":"paid","paid":"60000000000000000000","received":"60000000000000000000","vested":"60000000000000000000","vestedBefore":"60000000000000000000"},"fresh":{"due":"0","funded":"60000000000000000000","held":"40000000000000000000","outcome":"nothing due","paid":"20000000000000000000","received":"20000000000000000000","vested":"20000000000000000000","vestedBefore":"20000000000000000000"}},{"day":170,"action":"observe","original":{"due":"0","funded":"60000000000000000000","held":"0","outcome":"observed","paid":"60000000000000000000","received":"60000000000000000000","vested":"60000000000000000000","vestedBefore":"60000000000000000000"},"fresh":{"due":"20000000000000000000","funded":"60000000000000000000","held":"40000000000000000000","outcome":"observed","paid":"20000000000000000000","received":"20000000000000000000","vested":"40000000000000000000","vestedBefore":"40000000000000000000"}},{"day":220,"action":"collect","original":{"due":"0","funded":"60000000000000000000","held":"0","outcome":"nothing due","paid":"60000000000000000000","received":"60000000000000000000","vested":"60000000000000000000","vestedBefore":"60000000000000000000"},"fresh":{"due":"0","funded":"60000000000000000000","held":"0","outcome":"paid","paid":"60000000000000000000","received":"60000000000000000000","vested":"60000000000000000000","vestedBefore":"60000000000000000000"}}],"sha256":"30eba1c5a7bbdffcfe691e05c3e15acefd4e79562c4cb0cb35151cb8b54117c8"},{"id":"dust","title":"The last wei","description":"Two deposits of one wei arrive together. Rounding each installment changes the first payout.","unit":"wei","termDays":4,"focus":2,"events":[{"day":0,"action":"fund","amount":"1","amountWei":"1","original":{"due":"0","funded":"1","held":"1","outcome":"funded","paid":"0","received":"0","vested":"0","vestedBefore":"0"},"fresh":{"due":"0","funded":"1","held":"1","outcome":"funded","paid":"0","received":"0","vested":"0","vestedBefore":"0"}},{"day":0,"action":"fund","amount":"1","amountWei":"1","original":{"due":"0","funded":"2","held":"2","outcome":"funded","paid":"0","received":"0","vested":"0","vestedBefore":"0"},"fresh":{"due":"0","funded":"2","held":"2","outcome":"funded","paid":"0","received":"0","vested":"0","vestedBefore":"0"}},{"day":2,"action":"observe","original":{"due":"1","funded":"2","held":"2","outcome":"observed","paid":"0","received":"0","vested":"1","vestedBefore":"1"},"fresh":{"due":"0","funded":"2","held":"2","outcome":"observed","paid":"0","received":"0","vested":"0","vestedBefore":"0"}},{"day":2,"action":"collect","original":{"due":"0","funded":"2","held":"1","outcome":"paid","paid":"1","received":"1","vested":"1","vestedBefore":"1"},"fresh":{"due":"0","funded":"2","held":"2","outcome":"nothing due","paid":"0","received":"0","vested":"0","vestedBefore":"0"}},{"day":4,"action":"collect","original":{"due":"0","funded":"2","held":"0","outcome":"paid","paid":"2","received":"2","vested":"2","vestedBefore":"2"},"fresh":{"due":"0","funded":"2","held":"0","outcome":"paid","paid":"2","received":"2","vested":"2","vestedBefore":"2"}}],"sha256":"8519db6c02de1238e55ee5080d3bd2ffcfc7f6634e234bdb566e3b4e23f2ed76"}]}</script>
   <script type="module">// Turn an observed prefix into a portable, exact-value regression test in this repository.
 export function checkpointTest(scenario, index) {
@@ -415,6 +451,7 @@ function selectStep(index, playing = false) {
 }
 
 function selectCase(selected, index) {
+  setCounterView(false);
   scenario = selected;
   byId('scenario').value = scenario.id;
   byId('title').textContent = scenario.title;
@@ -425,15 +462,80 @@ function selectCase(selected, index) {
   selectStep(index ?? scenario.focus);
 }
 
+const counterRecording = JSON.parse(document.getElementById('counter-recording').textContent);
+const counterSteps = [
+  { key: 'account_before', title: 'Read the account', label: 'Counter before dispatch', note: 'The test serializes a Counter with value 41 into the account derived for the signer.' },
+  { key: 'increment_instruction', title: 'Dispatch increment', label: 'Instruction sent to Anchor', note: 'The test passes the signer, the writable counter account and these eight instruction bytes to the native program entrypoint. This instruction has no arguments.' },
+  { key: 'account_after', title: 'Read the result', label: 'Counter after dispatch', note: 'The test deserializes the same account and checks that its value is now 42. The account discriminator stays the same.' },
+];
+let counterStep = 0;
+
+function showCounter(index) {
+  stop();
+  counterStep = Math.max(0, Math.min(index, counterSteps.length - 1));
+  const step = counterSteps[counterStep];
+  const bytes = counterRecording[step.key];
+  const isAccount = step.key !== 'increment_instruction';
+  setCounterView(true);
+  byId('scenario').value = 'anchor-counter';
+  byId('title').textContent = 'Anchor Counter Lab';
+  byId('description').textContent = 'Follow one increment through a Solana program, from the account bytes to the value written back.';
+  byId('counter-caption').textContent = step.label;
+  byId('counter-value').textContent = isAccount
+    ? new DataView(Uint8Array.from(bytes).buffer).getBigUint64(8, true).toString()
+    : 'increment()';
+  byId('counter-stage').textContent = step.title;
+  byId('counter-note').textContent = step.note;
+  byId('counter-prefix-label').textContent = isAccount ? 'Account discriminator' : 'Instruction discriminator';
+  const hex = (part) => part.map(byte => byte.toString(16).padStart(2, '0')).join(' ');
+  byId('counter-prefix').textContent = hex(bytes.slice(0, 8));
+  byId('counter-payload').hidden = !isAccount;
+  byId('counter-bytes').textContent = hex(bytes.slice(8));
+  byId('counter-prev').disabled = counterStep === 0;
+  byId('counter-next').disabled = counterStep === counterSteps.length - 1;
+  for (const [i, button] of Array.from(byId('counter-steps').children).entries()) {
+    if (i === counterStep) button.setAttribute('aria-current', 'step');
+    else button.removeAttribute('aria-current');
+  }
+  history.replaceState(null, '', '#anchor-counter/' + (counterStep + 1));
+}
+
+function setCounterView(active) {
+  byId('counter-view').hidden = !active;
+  byId('vault-view').hidden = active;
+  byId('recording-context').textContent = active ? 'Native Rust test recording' : 'Local EVM recording';
+  byId('method-link').href = active ? '#counter-method' : '#method';
+}
+
+for (const [i, step] of counterSteps.entries()) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.textContent = (i + 1) + ' · ' + step.title;
+  button.addEventListener('click', () => showCounter(i));
+  byId('counter-steps').append(button);
+}
+byId('counter-prev').addEventListener('click', () => showCounter(counterStep - 1));
+byId('counter-next').addEventListener('click', () => showCounter(counterStep + 1));
+
 function route() {
   const [id, step] = location.hash.slice(1).split('/');
+  if (id === 'anchor-counter') return showCounter(/^[1-9]\d*$/.test(step) ? Number(step) - 1 : 0);
+  if (id === 'counter-method') {
+    if (byId('counter-view').hidden) showCounter(0);
+    byId('counter-method').scrollIntoView();
+    return;
+  }
   const found = evidence.cases.find((c) => c.id === id);
   if (found) selectCase(found, /^[1-9]\d*$/.test(step) ? Number(step) - 1 : found.focus);
   else if (id !== 'method' || !byId('ledger').rows.length) selectCase(scenario, scenario.focus);
 }
 
 for (const s of evidence.cases) byId('scenario').add(new Option(s.title, s.id));
-byId('scenario').addEventListener('change', (e) => selectCase(evidence.cases.find((s) => s.id === e.target.value)));
+byId('scenario').add(new Option('Anchor Counter Lab', 'anchor-counter'));
+byId('scenario').addEventListener('change', (e) => {
+  if (e.target.value === 'anchor-counter') showCounter(0);
+  else selectCase(evidence.cases.find((s) => s.id === e.target.value));
+});
 byId('scrub').addEventListener('input', (e) => selectStep(Number(e.target.value) - 1));
 byId('prev').addEventListener('click', () => selectStep(position - 1));
 byId('next').addEventListener('click', () => selectStep(position + 1));

@@ -4,26 +4,48 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
-  <meta name="description" content="Step through recorded Solidity calls and compare how two vesting schedules pay the same beneficiary.">
+  <meta name="description" content="Step through recorded Solidity vault payouts and an Anchor counter instruction on Solana.">
   <script>
     try {
       const saved = localStorage.getItem("vault-replay.theme");
       if (saved === "light" || saved === "dark") document.documentElement.dataset.theme = saved;
     } catch { /* Storage may be unavailable in an offline viewer. */ }
   </script>
-  <title>Vault Replay · Vesting schedules</title>
+  <title>Vault Replay · Contract recordings</title>
   <style>/* INLINE_STYLE */</style>
 </head>
 <body>
   <header class="masthead"><div class="bar">
     <div class="brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>Vault Replay</div>
-    <nav aria-label="Project"><label class="theme-control">Theme <select id="theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label><a href="#method">Method</a><a class="source" href="https://github.com/dreddxyz/secure-vault">GitHub <span aria-hidden="true">↗</span></a></nav>
+    <nav aria-label="Project"><label class="theme-control">Theme <select id="theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label><a href="#anchor-counter/1">Anchor Lab</a><a id="method-link" href="#method">Method</a><a class="source" href="https://github.com/dreddxyz/secure-vault">GitHub <span aria-hidden="true">↗</span></a></nav>
   </div></header>
   <main>
     <div class="intro">
-      <div><p class="context"><span></span> Local EVM recording</p><h1 id="title"></h1><p id="description"></p></div>
+      <div><p class="context"><span></span> <b id="recording-context">Local EVM recording</b></p><h1 id="title"></h1><p id="description"></p></div>
       <label class="chooser">Scenario<select id="scenario"></select></label>
     </div>
+    <section id="counter-view" hidden aria-label="Anchor instruction replay">
+      <div class="counter-steps" id="counter-steps" role="group" aria-label="Instruction steps"></div>
+      <div class="workspace">
+        <section class="plot counter-display" aria-live="polite">
+          <p id="counter-caption"></p><strong id="counter-value"></strong>
+          <div class="counter-controls"><button id="counter-prev" type="button">← Previous</button><button id="counter-next" type="button">Next →</button></div>
+        </section>
+        <section class="inspector" aria-live="polite">
+          <h2 id="counter-stage"></h2><p id="counter-note"></p>
+          <dl class="counter-data">
+            <div><dt id="counter-prefix-label"></dt><dd><code id="counter-prefix"></code></dd></div>
+            <div id="counter-payload"><dt>Value · u64, little-endian</dt><dd><code id="counter-bytes"></code></dd></div>
+          </dl>
+        </section>
+      </div>
+      <section class="method" id="counter-method"><h2>Reproduce the recording</h2>
+        <p>Run this in the Anchor Counter Lab checkout. The passing test prints both account snapshots and the encoded instruction.</p>
+        <pre><code>cargo test --locked -p counter-lab --test dispatch -- --show-output</code></pre>
+        <nav class="lab-links" aria-label="Recording source"><a href="https://github.com/dreddxyz/anchor-counter-lab/blob/151be63ac4161894a1c1f46a6fd363cba7972026/programs/counter-lab/tests/dispatch.rs">Read the recorded Rust test</a><a href="#midpoint/4">Open the ETH vault replay</a></nav>
+      </section>
+    </section>
+    <div id="vault-view">
     <div class="workspace">
       <section class="plot" aria-labelledby="plot-title">
         <div class="plot-head"><h2 id="plot-title">Vested over time</h2><span id="term"></span></div>
@@ -57,7 +79,9 @@
         <p><strong>Recorded in Foundry</strong>Both contracts receive the same actions in a local EVM. Lines join their readings before and after each step. The ledger shows how much remains available after payouts.</p></div>
       <nav class="lab-links" aria-label="Test guides"><a href="https://github.com/dreddxyz/secure-vault#reproduce-the-midpoint-checkpoint">Run the Foundry test</a><a href="https://github.com/dreddxyz/anchor-counter-lab#reproduce-the-counter-checkpoint">Run the Solana counter test</a><a href="https://dreddxyz.github.io/#work">Portfolio</a></nav>
     </section>
+    </div>
   </main>
+  <script id="counter-recording" type="application/json">COUNTER_RECORDING</script>
   <script id="evidence" type="application/json">EVIDENCE_JSON</script>
   <script type="module">/* INLINE_VIEWER */</script>
 </body>

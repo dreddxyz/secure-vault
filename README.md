@@ -8,6 +8,10 @@ A beneficiary collects 50 ETH halfway through a 100 ETH grant. The sponsor depos
 
 [![Vault Replay at day 50, showing 30 ETH available on the original clock and zero on the per-deposit clock](replay/preview.png)](https://dreddxyz.github.io/secure-vault/#midpoint/4)
 
+## Anchor Counter Lab
+
+[Open the Solana counter replay](https://dreddxyz.github.io/secure-vault/#anchor-counter/1). The three steps show the serialized account before dispatch, the instruction discriminator and the account after dispatch. The recording in `replay/counter-recording.json` contains the byte arrays printed by the [native Rust test](https://github.com/dreddxyz/anchor-counter-lab/blob/151be63ac4161894a1c1f46a6fd363cba7972026/programs/counter-lab/tests/dispatch.rs) with `cargo test --locked -p counter-lab --test dispatch -- --show-output`. The browser decodes the little-endian account value from the saved bytes and works offline.
+
 ## Try the experiment
 
 1. Open **Midpoint top-up** at step 4. Both recipients have already received 50 ETH. The original schedule now vests half of 160 ETH, leaving 30 ETH due. The latest per-deposit installment is zero seconds old.

@@ -258,12 +258,25 @@ for (const [i, step] of counterSteps.entries()) {
 byId('counter-prev').addEventListener('click', () => showCounter(counterStep - 1));
 byId('counter-next').addEventListener('click', () => showCounter(counterStep + 1));
 
+const methodDialog = byId('anchor-method-dialog');
+// Use the same instructions in the inline guide and the keyboard-accessible dialog.
+methodDialog.querySelector('.method-copy').append(
+  ...Array.from(byId('counter-method').children, child => child.cloneNode(true))
+);
+
+byId('method-link').addEventListener('click', event => {
+  if (byId('counter-view').hidden || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  methodDialog.showModal();
+});
+
 function route() {
   const [id, step] = location.hash.slice(1).split('/');
+  if (methodDialog.open && id !== 'counter-method') methodDialog.close();
   if (id === 'anchor-counter') return showCounter(/^[1-9]\d*$/.test(step) ? Number(step) - 1 : 0);
   if (id === 'counter-method') {
     if (byId('counter-view').hidden) showCounter(0);
-    byId('counter-method').scrollIntoView();
+    if (!methodDialog.open) methodDialog.showModal();
     return;
   }
   const found = evidence.cases.find((c) => c.id === id);
